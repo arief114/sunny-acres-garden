@@ -42,12 +42,21 @@ function harvestAndWeed(garden) {
   }
 }
 
+/** Spread compost on two planted plots so the gold sparkles show in the scene. */
+function fertilizeSome(garden) {
+  for (const index of [3, 14]) {
+    const plot = garden.state.plots[index];
+    if (plot.crop !== null) garden.fertilize(plot);
+  }
+}
+
 /** Play `days` whole days with the policy: sell, plant, water, end the day, repeat. */
 function playDays(garden, gardener, days, plantEachDay) {
   for (let day = 0; day < days; day += 1) {
     garden.sellHarvest();
     if (plantEachDay) plantRotation(garden, gardener);
     waterDryPlots(garden, gardener);
+    fertilizeSome(garden);
     harvestAndWeed(garden);
     garden.advanceDay();
     if (garden.state.over) break;
@@ -67,7 +76,7 @@ function poseGardener(gardener, plot, water, pouring) {
 /** Staging only: a well-stocked gardener so the scene shows a full, busy garden. */
 function stockUp(garden) {
   garden.state.coins = 200;
-  garden.state.seeds = { tomato: 8, carrot: 6, pumpkin: 4 };
+  garden.state.seeds = { tomato: 8, carrot: 6, pumpkin: 4, strawberry: 8, corn: 4, eggplant: 2 };
 }
 
 /**

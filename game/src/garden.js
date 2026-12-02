@@ -3,6 +3,7 @@
 // the screen — the gardener asks it to plant, water and harvest, and the loop steps it.
 
 import {
+  COMPOST_PRICE,
   CROPS,
   CROP_KEYS,
   DAY_GOAL_COINS,
@@ -10,7 +11,9 @@ import {
   DAYS_PER_SEASON,
   DRY_BELOW,
   DRY_PER_DAY,
+  FERTILIZER_GROWTH,
   GARDEN,
+  MARKET_LEVELS,
   SEASONS,
   SEASON_INFO,
   START_COINS,
@@ -40,7 +43,7 @@ export function createGarden(random) {
   const plots = [];
   for (let bed = 0; bed < GARDEN.beds; bed += 1) {
     for (let column = 0; column < GARDEN.plotsPerBed; column += 1) {
-      plots.push({ ...plotRect(bed, column), bed, column, crop: null, growth: 0, moisture: 0.6, weed: false });
+      plots.push({ ...plotRect(bed, column), bed, column, crop: null, growth: 0, moisture: 0.6, weed: false, fertilized: false });
     }
   }
 
@@ -51,8 +54,10 @@ export function createGarden(random) {
     weather: 'sunny',
     dayTime: 0,
     coins: START_COINS,
-    seeds: { tomato: 6, carrot: 4, pumpkin: 2 },
-    harvest: { tomato: 0, carrot: 0, pumpkin: 0 },
+    seeds: { tomato: 6, carrot: 4, pumpkin: 2, strawberry: 6, corn: 4, eggplant: 2 },
+    harvest: { tomato: 0, carrot: 0, pumpkin: 0, strawberry: 0, corn: 0, eggplant: 0 },
+    /** Today's market: each crop's sell-price multiplier, rolled from the seeded random. */
+    market: {},
     earnedToday: 0,
     harvestedToday: 0,
     totalEarned: 0,
@@ -72,6 +77,29 @@ export function createGarden(random) {
     if (state.weather === 'rainy') {
       for (const plot of plots) plot.moisture = 1;
     }
+  }
+
+  /** Roll today's market: one multiplier per crop, from the seeded random. */
+  function rollMarket() {
+    for (const key of CROP_KEYS) {
+      state.market[key] = MARKET_LEVELS[Math.floor(random() * MARKET_LEVELS.length)];
+    }
+  }
+
+  /** What one harvested crop sells for today, at today's market multiplier. */
+  function sellPrice(crop) {
+    return Math.round(CROPS[crop].price * (state.market[crop] ?? 1));
+  }
+
+  /** The day's hottest and coldest crop, for the market ticker. */
+  function marketMovers() {
+    let hot = CROP_KEYS[0];
+    let cold = CROP_KEYS[0];
+    for (const key of CROP_KEYS) {
+      if ((state.market[key] ?? 1) > (state.market[hot] ?? 1)) hot = key;
+      if ((state.market[key] ?? 1) < (state.market[cold] ?? 1)) cold = key;
+    }
+    return { hot, cold };
   }
 
   function seasonName() {
@@ -133,6 +161,16 @@ export function createGarden(random) {
     plot.crop = null;
     plot.growth = 0;
     plot.moisture = 0.5;
+    plot.fertilized = false;
+    return true;
+  }
+
+  /** Spread compost on a planted plot: +50% growth until harvest. False when the plot is bare, already fertilized, or the player cannot afford it. */
+  function fertilize(plot) {
+    if (plot === null || plot.crop === null || plot.fertilized) return false;
+    if (state.coins < COMPOST_PRICE) return false;
+    state.coins -= COMPOST_PRICE;
+    plot.fertilized = true;
     return true;
   }
 
@@ -143,11 +181,11 @@ export function createGarden(random) {
     return true;
   }
 
-  /** Sell everything in the harvest basket for coins. Returns the coins earned. */
+  /** Sell everything in the harvest basket for coins, at today's market prices. Returns the coins earned. */
   function sellHarvest() {
     let earned = 0;
     for (const key of CROP_KEYS) {
-      earned += state.harvest[key] * CROPS[key].price;
+      earned += state.harvest[key] * sellPrice(key);
       state.harvest[key] = 0;
     }
     state.coins += earned;
@@ -165,10 +203,10 @@ export function createGarden(random) {
     return true;
   }
 
-  /** How much one harvested crop of each kind is worth, for the inventory panel. */
+  /** How much one harvested crop of each kind is worth today, for the inventory panel. */
   function harvestValue() {
     let value = 0;
-    for (const key of CROP_KEYS) value += state.harvest[key] * CROPS[key].price;
+    for (const key of CROP_KEYS) value += state.harvest[key] * sellPrice(key);
     return value;
   }
 
@@ -186,8 +224,9 @@ export function createGarden(random) {
     for (const plot of plots) {
       if (plot.crop !== null) {
         const wet = plot.moisture >= DRY_BELOW ? 1 : 0.5;
+        const fed = plot.fertilized ? FERTILIZER_GROWTH : 1;
         const before = plot.growth;
-        plot.growth = Math.min(MATURE_GROWTH, plot.growth + CROPS[plot.crop].growthPerDay * seasonGrowth * weatherGrowth * wet);
+        plot.growth = Math.min(MATURE_GROWTH, plot.growth + CROPS[plot.crop].growthPerDay * seasonGrowth * weatherGrowth * wet * fed);
         if (plot.growth > before) grown += 1;
       }
       plot.moisture = Math.max(0, plot.moisture - DRY_PER_DAY);
@@ -211,6 +250,7 @@ export function createGarden(random) {
       state.season = (state.season + 1) % SEASONS.length;
     }
     rollWeather();
+    rollMarket();
   }
 
   /** Advance the day clock; a full day ends and the next one begins. */
@@ -221,6 +261,7 @@ export function createGarden(random) {
   }
 
   rollWeather();
+  rollMarket();
   return {
     state,
     seasonName,
@@ -230,8 +271,11 @@ export function createGarden(random) {
     plant,
     water,
     harvest,
+    fertilize,
     pullWeed,
     sellHarvest,
+    sellPrice,
+    marketMovers,
     buySeed,
     harvestValue,
     stageOf,

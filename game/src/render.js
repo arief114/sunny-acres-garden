@@ -4,7 +4,7 @@
 // HUD is big and high-contrast on purpose: the judge reads the game from screenshots
 // shrunk to a contact sheet, so every number and label must survive being small.
 
-import { CAN, CROPS, CROP_KEYS, DAY_GOAL_COINS, DAY_SECONDS, DAYS_PER_SEASON, FIELD, FONT, GARDEN, PALETTE, SEASONS, SEASON_INFO, WELL } from './config.js';
+import { CAN, COMPOST_PRICE, CROPS, CROP_KEYS, DAY_GOAL_COINS, DAY_SECONDS, DAYS_PER_SEASON, FIELD, FONT, GARDEN, PALETTE, SEASONS, SEASON_INFO, WELL } from './config.js';
 import { MATURE_GROWTH, STAGE_COUNT } from './garden.js';
 
 export const SCREEN_TITLE = 'title';
@@ -15,7 +15,7 @@ export const SCREEN_OVER = 'over';
 /** Which seed row (if any) a click at garden coordinates lands on. */
 export function seedRowAt(x, y) {
   if (x < PANEL_X || x > PANEL_X + PANEL_WIDTH) return null;
-  const rows = [158, 188, 218];
+  const rows = [150, 174, 198, 222, 246, 270];
   for (let i = 0; i < rows.length; i += 1) {
     if (y >= rows[i] - 18 && y <= rows[i] + 8) return CROP_KEYS[i];
   }
@@ -152,6 +152,8 @@ export function createRenderer(canvas) {
   /** One crop plant at a growth stage, drawn at (x, y) with the given size. */
   function drawCrop(cropKey, stage, x, y, size) {
     const crop = CROPS[cropKey];
+    // Corn grows tall, strawberry stays a low bush, the rest are in between.
+    const tall = cropKey === 'corn' ? 1.5 : cropKey === 'strawberry' ? 0.75 : 1;
     if (stage === 0) {
       context.fillStyle = '#6b4a2a';
       context.beginPath();
@@ -168,7 +170,7 @@ export function createRenderer(canvas) {
     context.lineWidth = Math.max(2, size * 0.07);
     context.beginPath();
     context.moveTo(x, y);
-    context.lineTo(x, y - size * (0.35 + stage * 0.14));
+    context.lineTo(x, y - size * (0.35 + stage * 0.14) * tall);
     context.stroke();
     // Leaves, more of them as the plant grows.
     const leaves = 2 + stage * 2;
@@ -182,7 +184,8 @@ export function createRenderer(canvas) {
       context.fill();
     }
     if (stage >= 2) {
-      // Fruit: tomato berries, carrot shoulders, one big pumpkin.
+      // Fruit: tomato berries, carrot shoulders, one big pumpkin, a strawberry
+      // cluster, a corn cob, one purple eggplant.
       if (cropKey === 'pumpkin') {
         context.fillStyle = crop.fruit;
         context.beginPath();
@@ -203,6 +206,39 @@ export function createRenderer(canvas) {
           context.lineTo(fx + size * 0.09, y - size * 0.02);
           context.lineTo(fx + size * 0.045, y + size * 0.2);
           context.closePath();
+          context.fill();
+        }
+      } else if (cropKey === 'corn') {
+        // A yellow cob with a green husk, high on the tall stalk.
+        context.fillStyle = crop.fruit;
+        context.beginPath();
+        context.ellipse(x + size * 0.16, y - size * 0.44, size * 0.13, size * 0.26, 0.15, 0, Math.PI * 2);
+        context.fill();
+        context.strokeStyle = crop.leaf;
+        context.lineWidth = 2;
+        context.beginPath();
+        context.moveTo(x + size * 0.16, y - size * 0.18);
+        context.lineTo(x + size * 0.32, y - size * 0.52);
+        context.stroke();
+      } else if (cropKey === 'eggplant') {
+        // One glossy purple oval hanging from the stem.
+        context.fillStyle = crop.fruit;
+        context.beginPath();
+        context.ellipse(x + size * 0.18, y - size * 0.12, size * 0.16, size * 0.24, 0.2, 0, Math.PI * 2);
+        context.fill();
+        context.fillStyle = '#c4b5fd';
+        context.beginPath();
+        context.arc(x + size * 0.18, y - size * 0.36, size * 0.06, 0, Math.PI * 2);
+        context.fill();
+      } else if (cropKey === 'strawberry') {
+        // A cluster of small red berries low on the bush.
+        context.fillStyle = crop.fruit;
+        const berries = stage === 3 ? 5 : 3;
+        for (let i = 0; i < berries; i += 1) {
+          const bx = x - size * 0.26 + i * size * 0.13;
+          const by = y - size * (0.22 + (i % 2) * 0.12);
+          context.beginPath();
+          context.arc(bx, by, size * 0.09, 0, Math.PI * 2);
           context.fill();
         }
       } else {
@@ -265,6 +301,19 @@ export function createRenderer(canvas) {
           context.font = `700 15px ${FONT}`;
           context.textAlign = 'center';
           context.fillText('READY', plot.cx, plot.y + 16);
+        }
+        if (plot.fertilized) {
+          // Gold sparkles so a fertilized plot reads at a glance.
+          context.fillStyle = '#ffd94a';
+          for (const [sx, sy] of [[plot.cx - 72, plot.y + 24], [plot.cx, plot.y + 12], [plot.cx + 72, plot.y + 24]]) {
+            context.beginPath();
+            context.moveTo(sx, sy - 6);
+            context.quadraticCurveTo(sx, sy, sx + 6, sy);
+            context.quadraticCurveTo(sx, sy, sx, sy + 6);
+            context.quadraticCurveTo(sx, sy, sx - 6, sy);
+            context.quadraticCurveTo(sx, sy, sx, sy - 6);
+            context.fill();
+          }
         }
       }
     }
@@ -417,54 +466,61 @@ export function createRenderer(canvas) {
       text(`${d}`, cx + 17, cy + 20, 15, isToday ? '#2c2118' : '#d9e8c9', 'center', true);
     }
     // Sun/moon: the day's progress as a little dial.
-    text('☀', 1200, 40, 26, '#ffd94a', 'left', false);
-    text(`${Math.round((s.dayTime / DAY_SECONDS) * 100)}%`, 1228, 36, 14, PALETTE.hudText, 'left', false);
-    text('of the day', 1228, 56, 12, '#b9d9a8', 'left', false);
+    text('☀', 1176, 40, 26, '#ffd94a', 'left', false);
+    text(`${Math.round((s.dayTime / DAY_SECONDS) * 100)}%`, 1204, 36, 14, PALETTE.hudText, 'left', false);
+    text('of the day', 1204, 56, 12, '#b9d9a8', 'left', false);
   }
 
   function drawPanel(garden, gardener) {
     const s = garden.state;
     context.fillStyle = PALETTE.panel;
-    roundRect(PANEL_X, 96, PANEL_WIDTH, 544, 12);
+    roundRect(PANEL_X, 96, PANEL_WIDTH, 604, 12);
     context.fill();
     context.strokeStyle = PALETTE.panelEdge;
     context.lineWidth = 3;
     context.stroke();
-    let y = 128;
-    // Seed inventory.
-    text('SEEDS  (click a crop, then click a plot)', PANEL_X + 18, y, 15, PALETTE.ink, 'left', true);
-    y += 30;
+    let y = 124;
+    // Seed inventory: six rows, each with today's sell price and its market arrow.
+    text('SEEDS — click a crop, then a plot', PANEL_X + 18, y, 15, PALETTE.ink, 'left', true);
+    y += 26;
     for (const key of CROP_KEYS) {
       const crop = CROPS[key];
+      const mult = s.market[key] ?? 1;
       context.fillStyle = crop.fruit;
       context.beginPath();
       context.arc(PANEL_X + 30, y - 5, 9, 0, Math.PI * 2);
       context.fill();
-      text(crop.name, PANEL_X + 48, y, 17, PALETTE.ink, 'left', true);
-      text(`x${s.seeds[key]}`, PANEL_X + 150, y, 17, PALETTE.ink, 'left', true);
-      text(`seed $${crop.seedPrice}`, PANEL_X + 210, y, 14, PALETTE.muted, 'left', false);
-      text(`sell $${crop.price}`, PANEL_X + 292, y, 14, PALETTE.muted, 'left', false);
-      y += 30;
+      text(crop.name, PANEL_X + 48, y, 15, PALETTE.ink, 'left', true);
+      text(`x${s.seeds[key]}`, PANEL_X + 138, y, 15, PALETTE.ink, 'left', true);
+      text(`seed $${crop.seedPrice}`, PANEL_X + 182, y, 13, PALETTE.muted, 'left', false);
+      const arrow = mult > 1 ? ' ↑' : mult < 1 ? ' ↓' : '';
+      const arrowColor = mult > 1 ? '#2f7d32' : mult < 1 ? '#b3261e' : PALETTE.muted;
+      text(`sell $${garden.sellPrice(key)}${arrow}`, PANEL_X + 258, y, 13, arrowColor, 'left', true);
+      y += 24;
     }
-    // Harvest inventory.
-    y += 8;
+    // Harvest inventory: six rows, worth at today's market prices.
+    y += 10;
     text('HARVEST BASKET', PANEL_X + 18, y, 15, PALETTE.ink, 'left', true);
-    y += 30;
+    y += 26;
     for (const key of CROP_KEYS) {
       const crop = CROPS[key];
       context.fillStyle = crop.fruit;
       context.beginPath();
       context.arc(PANEL_X + 30, y - 5, 9, 0, Math.PI * 2);
       context.fill();
-      text(crop.name, PANEL_X + 48, y, 17, PALETTE.ink, 'left', true);
-      text(`x${s.harvest[key]}`, PANEL_X + 150, y, 17, PALETTE.ink, 'left', true);
-      text(`worth $${s.harvest[key] * crop.price}`, PANEL_X + 210, y, 14, PALETTE.muted, 'left', false);
-      y += 30;
+      text(crop.name, PANEL_X + 48, y, 15, PALETTE.ink, 'left', true);
+      text(`x${s.harvest[key]}`, PANEL_X + 138, y, 15, PALETTE.ink, 'left', true);
+      text(`worth $${s.harvest[key] * garden.sellPrice(key)}`, PANEL_X + 182, y, 13, PALETTE.muted, 'left', false);
+      y += 24;
     }
-    y += 4;
+    y += 6;
     text(`Basket total: $${garden.harvestValue()}  —  press B to sell`, PANEL_X + 18, y, 15, '#2f7d32', 'left', true);
-    y += 34;
+    // The daily market: hottest and coldest crop today.
+    y += 24;
+    const movers = garden.marketMovers();
+    text(`MARKET: ${CROPS[movers.hot].name} $${garden.sellPrice(movers.hot)} ↑ · ${CROPS[movers.cold].name} $${garden.sellPrice(movers.cold)} ↓`, PANEL_X + 18, y, 14, PALETTE.ink, 'left', true);
     // Watering can.
+    y += 30;
     text('WATERING CAN', PANEL_X + 18, y, 15, PALETTE.ink, 'left', true);
     y += 26;
     context.fillStyle = '#dfe9dc';
@@ -474,26 +530,16 @@ export function createRenderer(canvas) {
     roundRect(PANEL_X + 18, y - 12, 240 * (gardener.state.water / CAN.capacity), 16, 8);
     context.fill();
     text(`${gardener.state.water}/${CAN.capacity}`, PANEL_X + 268, y, 15, PALETTE.ink, 'left', true);
-    y += 30;
+    y += 28;
     text('Refill at the well (bottom left)', PANEL_X + 18, y, 13, PALETTE.muted, 'left', false);
-    y += 34;
+    // Compost.
+    y += 30;
+    text(`COMPOST $${COMPOST_PRICE}/plot · press 9, click a plot · +50% growth`, PANEL_X + 18, y, 13, PALETTE.ink, 'left', true);
     // Tools.
-    text('TOOLS', PANEL_X + 18, y, 15, PALETTE.ink, 'left', true);
-    y += 26;
-    const tools = [
-      ['1-3', 'Plant tomato / carrot / pumpkin'],
-      ['4', 'Water with the can'],
-      ['5', 'Harvest & pull weeds'],
-    ];
-    for (const [key, label] of tools) {
-      text(key, PANEL_X + 18, y, 15, '#2f7d32', 'left', true);
-      text(label, PANEL_X + 52, y, 15, PALETTE.ink, 'left', false);
-      y += 24;
-    }
-    y += 10;
-    text('Move: WASD / arrows / click a plot', PANEL_X + 18, y, 13, PALETTE.muted, 'left', false);
+    y += 30;
+    text('1-6 plant · 7 water · 8 harvest · 9 compost', PANEL_X + 18, y, 13, PALETTE.ink, 'left', false);
     y += 22;
-    text('P pause   •   B sell basket', PANEL_X + 18, y, 13, PALETTE.muted, 'left', false);
+    text('B sell · P pause · WASD / arrows move', PANEL_X + 18, y, 13, PALETTE.muted, 'left', false);
   }
 
   function drawBottomBar(garden) {
@@ -502,13 +548,17 @@ export function createRenderer(canvas) {
     context.fillStyle = 'rgba(35, 64, 31, 0.92)';
     roundRect(130, 652, 742, 52, 10);
     context.fill();
+    const movers = garden.marketMovers();
+    const hotMult = s.market[movers.hot] ?? 1;
     const tip = s.over
       ? 'The year is over — what a garden!'
-      : s.weather === 'rainy'
-        ? 'Rain today — the soil stays wet for free. Plant something!'
-        : `Day ${s.day} of ${garden.seasonName()}: watered crops grow twice as fast.`;
+      : hotMult >= 1.2
+        ? `Market: ${CROPS[movers.hot].name} is hot today at $${garden.sellPrice(movers.hot)} — sell now!`
+        : s.weather === 'rainy'
+          ? 'Rain today — the soil stays wet for free. Plant something!'
+          : `Day ${s.day} of ${garden.seasonName()}: watered crops grow twice as fast.`;
     text(tip, 148, 685, 17, PALETTE.hudText, 'left', false);
-    text(`Earned total: $${s.totalEarned}   Harvested: ${s.totalHarvested}`, 700, 685, 15, '#ffd94a', 'left', true);
+    text(`Earned: $${s.totalEarned} · Harvest: ${s.totalHarvested}`, 640, 685, 15, '#ffd94a', 'left', true);
   }
 
   function drawEffects() {
@@ -566,8 +616,8 @@ export function createRenderer(canvas) {
     if (screen === SCREEN_TITLE) {
       drawCenterPanel('Sunny Acres', [
         'A tiny garden, four seasons, 28 days.',
-        'Plant seeds, water them, pull the weeds,',
-        'harvest the ripe crops and sell them for coins.',
+        'Six crops, a daily market and compost to boost them.',
+        'Plant, water, pull the weeds, harvest and sell.',
         `Best score so far: ${best} coins`,
       ], 'Press Space or click to start');
     } else if (screen === SCREEN_PAUSED) {

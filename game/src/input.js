@@ -40,7 +40,7 @@ export function createInput(canvas) {
       if (!event.repeat) actions |= ACTION_PAUSE;
     } else if (SELL.has(event.code)) {
       if (!event.repeat) actions |= ACTION_SELL;
-    } else if (['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].includes(event.code)) {
+    } else if (['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6', 'Digit7', 'Digit8', 'Digit9'].includes(event.code)) {
       if (!event.repeat) toolKey = event.code;
     } else return;
     event.preventDefault();
@@ -76,7 +76,7 @@ export function createInput(canvas) {
       actions = 0;
       return taken;
     },
-    /** The tool key (Digit1..Digit5) pressed since the last call, or null. */
+    /** The tool key (Digit1..Digit9) pressed since the last call, or null. */
     takeToolKey() {
       const taken = toolKey;
       toolKey = null;

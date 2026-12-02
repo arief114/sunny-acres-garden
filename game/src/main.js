@@ -10,7 +10,7 @@
 import { BEST_KEY, CROP_KEYS, STEP, WELL } from './config.js';
 import { createRandom } from './random.js';
 import { createGarden } from './garden.js';
-import { createGardener, TOOL_HARVEST, TOOL_PLANT, TOOL_WATER } from './gardener.js';
+import { createGardener, TOOL_COMPOST, TOOL_HARVEST, TOOL_PLANT, TOOL_WATER } from './gardener.js';
 import { ACTION_CONFIRM, ACTION_PAUSE, ACTION_SELL, createInput } from './input.js';
 import { createAudio } from './audio.js';
 import { createRenderer, SCREEN_OVER, SCREEN_PAUSED, SCREEN_PLAY, SCREEN_TITLE, seedRowAt } from './render.js';
@@ -121,6 +121,13 @@ function runGame() {
         audio.weed();
         renderer.spawnFloat(plot.cx, plot.y - 6, 'Weed pulled!', '#2f7d32');
       }
+    } else if (g.tool === TOOL_COMPOST) {
+      if (garden.fertilize(plot)) {
+        audio.compost();
+        renderer.spawnFloat(plot.cx, plot.y - 6, 'Fertilized! +50%', '#b8860b');
+      } else {
+        renderer.spawnFloat(plot.cx, plot.y - 6, 'Needs a crop — or coins!', '#b3261e');
+      }
     }
   }
 
@@ -158,15 +165,17 @@ function runGame() {
 
   function handleToolKey(code) {
     const g = gardener.state;
-    if (code === 'Digit1' || code === 'Digit2' || code === 'Digit3') {
+    if (code.startsWith('Digit') && Number(code.slice(-1)) >= 1 && Number(code.slice(-1)) <= 6) {
       const crop = CROP_KEYS[Number(code.slice(-1)) - 1];
       if (garden.state.seeds[crop] <= 0) garden.buySeed(crop);
       g.tool = TOOL_PLANT;
       g.seed = crop;
-    } else if (code === 'Digit4') {
+    } else if (code === 'Digit7') {
       g.tool = TOOL_WATER;
-    } else if (code === 'Digit5') {
+    } else if (code === 'Digit8') {
       g.tool = TOOL_HARVEST;
+    } else if (code === 'Digit9') {
+      g.tool = TOOL_COMPOST;
     }
   }
 

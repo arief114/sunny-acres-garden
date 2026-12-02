@@ -64,6 +64,10 @@ export function createAudio() {
     weed() {
       note(300, 0, 0.08, 0.09);
     },
+    compost() {
+      note(330, 0, 0.1, 0.1);
+      note(494, 0.07, 0.14, 0.1);
+    },
     dayEnd() {
       note(392, 0, 0.18, 0.11);
       note(523, 0.16, 0.28, 0.11);

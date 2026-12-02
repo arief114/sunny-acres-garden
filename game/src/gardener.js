@@ -8,6 +8,7 @@ import { CAN, FIELD, GARDENER, GARDEN, WELL } from './config.js';
 export const TOOL_PLANT = 'plant';
 export const TOOL_WATER = 'water';
 export const TOOL_HARVEST = 'harvest';
+export const TOOL_COMPOST = 'compost';
 export const TOOL_SEED = 'seed';
 
 export function createGardener() {

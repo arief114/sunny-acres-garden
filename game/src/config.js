@@ -47,7 +47,8 @@ export const DAY_GOAL_COINS = 25;
 /**
  * The crops. growthPerDay is how much growth a watered plot gains in one day
  * (dry plots gain half); a crop is mature at growth 3 and shows four visible stages
- * (seed, sprout, growing, mature). price is what one harvested crop sells for.
+ * (seed, sprout, growing, mature). price is what one harvested crop sells for at a
+ * market multiplier of 1.0 — the daily market moves that price up or down.
  */
 export const CROPS = {
   tomato: {
@@ -77,8 +78,42 @@ export const CROPS = {
     fruit: '#f5820b',
     seedColor: '#d97b16',
   },
+  strawberry: {
+    name: 'Strawberry',
+    seedPrice: 2,
+    price: 5,
+    growthPerDay: 1.3,
+    leaf: '#2e8b57',
+    fruit: '#f43f5e',
+    seedColor: '#e0526e',
+  },
+  corn: {
+    name: 'Corn',
+    seedPrice: 4,
+    price: 14,
+    growthPerDay: 0.6,
+    leaf: '#4d9e2f',
+    fruit: '#ffd94a',
+    seedColor: '#d9b23c',
+  },
+  eggplant: {
+    name: 'Eggplant',
+    seedPrice: 6,
+    price: 20,
+    growthPerDay: 0.45,
+    leaf: '#3a6b2f',
+    fruit: '#7e3ff2',
+    seedColor: '#8b5cf6',
+  },
 };
-export const CROP_KEYS = ['tomato', 'carrot', 'pumpkin'];
+export const CROP_KEYS = ['tomato', 'carrot', 'pumpkin', 'strawberry', 'corn', 'eggplant'];
+
+/** Compost: coins per plot, and the growth boost a fertilized plot gets. */
+export const COMPOST_PRICE = 4;
+export const FERTILIZER_GROWTH = 1.5;
+
+/** The daily market: each crop's sell price is multiplied by one of these each day. */
+export const MARKET_LEVELS = [0.8, 0.9, 1.0, 1.1, 1.2, 1.3];
 
 /** Growth speed per season, and the sky tint each season paints. */
 export const SEASON_INFO = {
